@@ -7,6 +7,8 @@ import { isFontRegistered, rendersWithMonospaceFont } from '../helpers/font-help
 
 const FONT_FILE = path.join(__dirname, '../../../../../assets/fonts/iosevka/iosevka-fixed-regular.woff2');
 const FAMILY = 'Biserica Sans';
+const VARIABLE_FONT_FILE = path.join(__dirname, '../../../../../assets/fonts/montserrat/Montserrat-VariableFont_wght.ttf');
+const VARIABLE_FAMILY = 'Biserica Variabil';
 
 async function openSettingsTab(page: Page, tab: string) {
   await page.locator('[data-testid="settings-button"]').click();
@@ -22,6 +24,18 @@ async function uploadFont(page: Page, name = 'Biserica_Sans.woff2', buffer = fs.
 function fontLoaded(page: Page, family: string) {
   return () => page.evaluate((f) => document.fonts.check(`16px "${f}"`, 'A') &&
     Array.from(document.fonts).some((face) => face.family.replace(/"/g, '') === f), family);
+}
+
+function readWeights(page: Page, family: string) {
+  return page.evaluate((f) => {
+    const face = Array.from(document.fonts).find((item) => item.family.replace(/"/g, '') === f);
+    const context = document.createElement('canvas').getContext('2d')!;
+    const width = (weight: number) => {
+      context.font = `${weight} 40px "${f}"`;
+      return context.measureText('Aleluia Domnului').width;
+    };
+    return { weight: face?.weight, regular: width(400), medium: width(500), bold: width(700) };
+  }, family);
 }
 
 async function chooseFontForActiveStyle(page: Page, family: string) {
@@ -42,6 +56,16 @@ test.describe('Custom Fonts', () => {
     await expect.poll(fontLoaded(mainWindow, FAMILY), { timeout: 10000 }).toBe(true);
     // The glyphs really come from the uploaded (monospaced) file
     expect(await rendersWithMonospaceFont(mainWindow, FAMILY)).toBe(true);
+  });
+
+  test('variable font keeps its whole weight range', async ({ mainWindow }) => {
+    await uploadFont(mainWindow, 'Biserica_Variabil.ttf', fs.readFileSync(VARIABLE_FONT_FILE));
+    await expect.poll(fontLoaded(mainWindow, VARIABLE_FAMILY), { timeout: 10000 }).toBe(true);
+    const weights = await readWeights(mainWindow, VARIABLE_FAMILY);
+    expect(weights.weight).toBe('100 900');
+    // Every weight renders differently instead of falling back to 400
+    expect(weights.medium).toBeGreaterThan(weights.regular);
+    expect(weights.bold).toBeGreaterThan(weights.medium);
   });
 
   test('invalid font file is rejected', async ({ mainWindow }) => {

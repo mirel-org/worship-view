@@ -3,6 +3,7 @@ import { atom, useAtomValue, useSetAtom } from 'jotai';
 import * as fontStore from '../jazz/font-store';
 import type { CustomFontResponse } from '../jazz/font-store';
 import { useActiveOrganization } from './useActiveOrganization';
+import { readFontFaceDescriptors } from '../utils/font-metadata';
 
 const customFontsRefreshTokenAtom = atom(0);
 
@@ -116,7 +117,10 @@ export function useRegisterCustomFonts(targetDocument: Document | null | undefin
         .loadCustomFontData(activeOrganization, font.id)
         .then(async (data) => {
           if (cancelled || registered.has(font.id)) return;
-          const face = new FontFaceCtor(font.family, data);
+          // Declare the weights the file provides; without them a variable
+          // font is pinned to weight 400
+          const descriptors = await readFontFaceDescriptors(data);
+          const face = new FontFaceCtor(font.family, data, descriptors);
           await face.load();
           if (cancelled || registered.has(font.id)) return;
           targetDocument.fonts.add(face);
