@@ -31,6 +31,52 @@ function getAllSlides(page: import('@playwright/test').Page) {
 }
 
 test.describe('Song Slides', () => {
+  test('selecting a two-line style regroups the current song with LIVE off', async ({ mainWindow }) => {
+    const song = `Verse
+First line
+Second line
+
+Third line
+Fourth line
+
+Fifth line
+Sixth line
+---
+Verse`;
+    await expect(mainWindow.getByTestId('enable-button')).toHaveAttribute('aria-pressed', 'false');
+    await addSong(mainWindow, SONG_NAME, song);
+    await selectSongFromPalette(mainWindow, 'slide navigation', SONG_NAME);
+    const slides = getContentSlides(mainWindow);
+    await expect(slides).toHaveCount(2);
+
+    await mainWindow.getByTestId('settings-button').click();
+    await mainWindow.getByRole('tab', { name: 'Stiluri text' }).click();
+    await mainWindow.getByRole('button', { name: 'Stil nou' }).click();
+    await expect(mainWindow.locator('#style-name')).toHaveValue('Stil nou');
+    await mainWindow.locator('#style-slide-size').click();
+    await mainWindow.getByRole('option', { name: '2 linii' }).click();
+    const save = mainWindow.getByRole('button', { name: 'Salvează', exact: true });
+    await save.click();
+    await expect(save).toBeHidden();
+    await expect(slides).toHaveCount(2);
+    await mainWindow.getByRole('button', { name: 'Selectează', exact: true }).click();
+    await expect(mainWindow.getByText('Stilul activ')).toBeVisible();
+    await mainWindow.keyboard.press('Escape');
+
+    await expect(slides).toHaveText([
+      'First lineSecond line',
+      'Third lineFourth line',
+      'Fifth lineSixth line',
+    ]);
+    await expect(getAllSlides(mainWindow)).toHaveCount(5);
+
+    await slides.nth(1).click();
+    await mainWindow.getByTestId('enable-button').click();
+    const projection = mainWindow.getByTestId('presentation-mode');
+    await expect(projection).toContainText(/third line\s*fourth line/i);
+    await expect(projection).not.toContainText(/first line|fifth line/i);
+  });
+
   test('selecting a song shows slides panel', async ({ mainWindow }) => {
     await addSong(mainWindow, SONG_NAME, SONG_CONTENT);
 
@@ -161,7 +207,6 @@ test.describe('Song Slides', () => {
     await addSong(mainWindow, SONG_NAME, SONG_CONTENT);
     await selectSongFromPalette(mainWindow, 'slide navigation', SONG_NAME);
 
-    const allSlides = getAllSlides(mainWindow);
     const contentSlides = getContentSlides(mainWindow);
     await expect(contentSlides.first()).toBeVisible({ timeout: 10000 });
 

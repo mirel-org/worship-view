@@ -1,7 +1,6 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo } from 'react';
 import { useAtom } from 'jotai';
 import { selectedTextStyleIdAtom } from '../state/text-style.atoms';
-import { settingsSongSlideSizeAtom } from '../state/settings.song.atoms';
 import { useActiveOrganization } from './useActiveOrganization';
 import {
   getTextStyles,
@@ -14,14 +13,12 @@ import type { TextStyleData } from '../jazz/text-style-store';
  * Hook to resolve the active text style.
  * Falls back to the first style in the list when no style selected.
  * Falls back to FALLBACK_TEXT_STYLE when org not loaded.
- * Also syncs songSlideSize to the settingsSongSlideSizeAtom so derived atoms react.
  */
 export function useActiveTextStyle(): TextStyleData {
   const { activeOrganization } = useActiveOrganization();
   const [selectedTextStyleId] = useAtom(selectedTextStyleIdAtom);
-  const [, setSongSlideSize] = useAtom(settingsSongSlideSizeAtom);
 
-  const style = useMemo(() => {
+  return useMemo(() => {
     if (!activeOrganization) return FALLBACK_TEXT_STYLE;
 
     const styles = getTextStyles(activeOrganization);
@@ -35,13 +32,6 @@ export function useActiveTextStyle(): TextStyleData {
     // No selection or selection not found — use first style
     return styles[0];
   }, [selectedTextStyleId, activeOrganization]);
-
-  // Keep the song slide size atom in sync with the active text style
-  useEffect(() => {
-    setSongSlideSize(style.songSlideSize);
-  }, [style.songSlideSize, setSongSlideSize]);
-
-  return style;
 }
 
 /**

@@ -31,6 +31,41 @@ function getAllSlides(page: import('@playwright/test').Page) {
 }
 
 test.describe('Song Slides', () => {
+  test('editing the active style regroups the current song with LIVE off', async ({ appPage }) => {
+    const song = `Verse
+First line
+Second line
+
+Third line
+Fourth line
+
+Fifth line
+Sixth line
+---
+Verse`;
+    await expect(appPage.getByTestId('enable-button')).toHaveAttribute('aria-pressed', 'false');
+    await addSong(appPage, SONG_NAME, song);
+    await selectSongFromPalette(appPage, 'slide navigation', SONG_NAME);
+    const slides = getContentSlides(appPage);
+    await expect(slides).toHaveCount(2);
+
+    await appPage.getByTestId('settings-button').click();
+    await appPage.getByRole('tab', { name: 'Stiluri text' }).click();
+    await appPage.locator('#style-slide-size').click();
+    await appPage.getByRole('option', { name: '2 linii' }).click();
+    const save = appPage.getByRole('button', { name: 'Salvează', exact: true });
+    await save.click();
+    await expect(save).toBeHidden();
+    await appPage.keyboard.press('Escape');
+
+    await expect(slides).toHaveText([
+      'First lineSecond line',
+      'Third lineFourth line',
+      'Fifth lineSixth line',
+    ]);
+    await expect(getAllSlides(appPage)).toHaveCount(5);
+  });
+
   test('selecting a song shows slides panel', async ({ appPage }) => {
     await addSong(appPage, SONG_NAME, SONG_CONTENT);
 
@@ -161,7 +196,6 @@ test.describe('Song Slides', () => {
     await addSong(appPage, SONG_NAME, SONG_CONTENT);
     await selectSongFromPalette(appPage, 'slide navigation', SONG_NAME);
 
-    const allSlides = getAllSlides(appPage);
     const contentSlides = getContentSlides(appPage);
     await expect(contentSlides.first()).toBeVisible({ timeout: 10000 });
 
